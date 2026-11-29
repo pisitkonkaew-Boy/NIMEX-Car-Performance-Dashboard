@@ -430,7 +430,7 @@ async function pickFiles(list){SET.plan=null;SET.msg='กำลังอ่า�
 async function commitFiles(){const p=SET.plan;if(!p)return;SET.msg='กำลังบันทึก…';renderSet();try{
  if(p.seed)await api(p.seed);if(p.dcs)await api({a:'dcs',dcs:p.dcs});if(p.cars)await api({a:'cars',cars:p.cars});
  for(const x of p.plans)await api({a:'upsert',days:x.days,rows:x.rows,adj:x.adj,summary:[[x.m,JSON.stringify(x.summary)]],prices:x.prices});
- SET.msg='บันทึกแล้ว กำลังโหลดข้อมูลใหม่…';renderSet();setTimeout(()=>location.reload(),600)}catch(e){SET.msg='บันทึกไม่สำเร็จ: '+e.message;renderSet()}}
+ if(window.__hubImport){SET.msg='บันทึกแล้ว';SET.plan=null;return{ok:true}}SET.msg='บันทึกแล้ว กำลังโหลดข้อมูลใหม่…';renderSet();setTimeout(()=>location.reload(),600)}catch(e){SET.msg='บันทึกไม่สำเร็จ: '+e.message;renderSet();return{ok:false,msg:SET.msg}}}
 function planHtml(){const p=SET.plan;if(!p)return'';const have=new Set(window.DATA?DATA.rows.map(r=>r[0]+'-'+r[2]):[]);let h='';
  if(p.seed)h+=`<p>ไฟล์เริ่มต้น: ${fmtN(p.seed.rows.length)} แถว · ${fmtN(p.seed.cars.length)} คัน</p>`;if(p.dcs)h+=`<p>ไฟล์ภาค: ${p.dcs.length} DC</p>`;if(p.cars)h+=`<p>ฐานข้อมูลรถ: ${p.cars.length} คัน</p>`;
  p.plans.forEach(x=>{const rep=x.days.filter(d=>have.has(d)).length;h+=`<div class="stats"><div class="stat"><span>${esc(mLabelSafe(x.m))}</span><b>${fmtN(x.summary.rev)}</b><em>รายได้ (บาท)</em></div><div class="stat"><span>ระยะทาง</span><b>${fmtN(x.summary.km)}</b><em>กม.</em></div><div class="stat"><span>ค่าน้ำมันหลังปรับ</span><b>${fmtN(x.summary.fuel)}</b><em>บาท</em></div><div class="stat"><span>รายการที่ปรับ</span><b>${x.adj.length}</b><em>ไมล์ ${x.summary.kmfix} · น้ำมัน ${x.summary.fuelfix}</em></div></div><p class="note" style="text-align:left">${rep?`มีข้อมูลเดิม ${rep} วัน จะถูกแทนที่ด้วยค่าใหม่`:'เดือนใหม่ เพิ่มเข้าระบบ'}${x.unknown.length?` · ทะเบียนไม่อยู่ในฐานข้อมูล ${x.unknown.length} คัน ไม่นำมาคำนวณ: ${esc(x.unknown.join(', '))}`:''}<br>ราคาวันจันทร์: ${x.prices.map(q=>q[1]+'='+q[2]).join(' · ')}</p>`});
@@ -458,4 +458,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-set]
  if(a==='logout'){try{sessionStorage.removeItem('fleet-key')}catch(x){}location.hash='';location.reload()}});
 
 document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
+/* NIMEX Fleet Hub: รับไฟล์จาก "ศูนย์เติมไฟล์" ของ Hub — ใช้ตัวอ่านไฟล์และการบันทึกเดิมของหน้านี้ทั้งหมด ไม่มีสูตรใหม่
+   plan(files) = อ่านไฟล์แล้วคืนตัวอย่างแบบเดียวกับหน้าเติมไฟล์ · commit() = บันทึกเหมือนกดปุ่ม "บันทึกลงระบบ" (ไม่โหลดหน้าใหม่) */
+window.NX_IMPORT={v:1,accepts:['NIMEX06006','NIMEX026084'],ready:()=>!!window.ADMIN&&!!window.DATA,
+ plan:async files=>{window.__hubImport=1;await pickFiles(files);const p=SET.plan;return{ok:!!(p&&(p.plans.length||p.cars||p.dcs||p.seed)),html:planHtml()}},
+ commit:async()=>{window.__hubImport=1;const r=await commitFiles();return r||{ok:false,msg:SET.msg||'ไม่มีข้อมูลให้บันทึก'}}};
 render();
