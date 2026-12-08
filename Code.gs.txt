@@ -13,6 +13,22 @@ function publicData_(){var px={};read_('prices').forEach(function(r){var m=Strin
  var own={};read_('cars').forEach(function(r){own[plate_(r[0])]=1});
  return{rep:{rows:read_('repairs').filter(function(r){return own[plate_(r[1])]}).map(function(r){return[String(r[0]),String(r[1]),+r[2],+r[3]]}),from:P.getProperty('REPAIR_FROM')||'',upto:P.getProperty('REPAIR_UPTO')||'',synced:P.getProperty('REPAIR_SYNCED')||''},rows:read_('trips').map(function(r){return[String(r[0]),String(r[1]),+r[2],+r[3],+r[4],+r[5],+r[6],+r[7],+r[8]]}),cars:read_('cars').map(function(r){return[String(r[0]),String(r[1]),+r[2],+r[3],+r[4],String(r[5])]}),dcs:read_('dcs').map(function(r){return[+r[0],String(r[1]),String(r[2])]}),px:px}}
 function plate_(p){var s=String(p||'').replace(/กรุงเทพมหานคร|กรุงเทพฯ|กทม\.?/g,'').replace(/[\s\-\/.]/g,''),m=s.match(/(\d?)([ก-ฮ]{1,3})(\d{1,4})/);return m?m[1]+m[2]+String(parseInt(m[3],10)):s}
+/* ค่าซ่อม: ดึงจากชีต "รายงานซ่อมแซมรถกระจายและบีควิก" แท็บ 2025-2026 อัตโนมัติวันละครั้ง (ตั้งด้วย setupRepairTrigger) */
+var REP_SRC_ID='1tRcknagGg2EixV1MHRGE5aCyVhsCqVyzWHvd66QJ-0U',REP_SRC_TAB='2025-2026';
+function repDate_(v){if(v instanceof Date)return v;var m=String(v||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return null;var y=+m[3];if(y>2400)y-=543;return new Date(y,+m[2]-1,+m[1])}
+function repNum_(v){return typeof v==='number'?v:(+String(v||'').replace(/,/g,'')||0)}
+function repairSync(noLock){var sh=SpreadsheetApp.openById(REP_SRC_ID).getSheetByName(REP_SRC_TAB);if(!sh)throw new Error('ไม่พบแท็บ '+REP_SRC_TAB);var V=sh.getDataRange().getValues();if(V.length<2)throw new Error('ชีตค่าซ่อมไม่มีข้อมูล');
+ var H=V[0].map(function(x){return String(x).replace(/\s+/g,'')}),ix=function(n){return H.indexOf(n)},cP=ix('ทะเบียนรถ'),cT=ix('ยอดขายรวมVAT'),cX=ix('เลขที่ยกเลิกบิล'),cM=ix('เดือน'),cY=ix('ปี'),cD=ix('วันที่รับบริการ'),cK=ix('เลขที่กิโลเมตร'),cG=H.lastIndexOf('กลุ่ม'),tz=Session.getScriptTimeZone();
+ if(cP<0||cT<0)throw new Error('หัวคอลัมน์ชีตค่าซ่อมไม่ตรง (ต้องมี ทะเบียนรถ และ ยอดขายรวม VAT)');
+ var agg={},from='',upto='';
+ for(var i=1;i<V.length;i++){var r=V[i],pl=String(r[cP]||'').trim();if(!pl)continue;var g=cG>=0?String(r[cG]).trim():'';if(g!==''&&g!=='รถบริษัท')continue;if(cX>=0&&String(r[cX]).trim()!=='')continue;
+  var d=cD>=0?repDate_(r[cD]):null,y=cY>=0?+r[cY]:0,mo=cM>=0?+r[cM]:0;if(d&&!isNaN(d)){var s=Utilities.formatDate(d,tz,'yyyy-MM-dd');if(!from||s<from)from=s;if(!upto||s>upto)upto=s;if(!(y&&mo)){y=+s.slice(0,4);mo=+s.slice(5,7)}}if(!(y&&mo))continue;if(y<2400)y+=543;
+  var m=y+'-'+('0'+mo).slice(-2),k=m+'|'+plate_(pl),o=agg[k]||(agg[k]={m:m,pl:pl,a:0,v:{}});o.a+=repNum_(r[cT]);o.v[(d?d.getTime():'')+'|'+(cK>=0?r[cK]:'')]=1}
+ var rows=Object.keys(agg).map(function(k){var o=agg[k];return[o.m,o.pl,Math.round(o.a*100)/100,Object.keys(o.v).length]});
+ var lock=noLock===true?null:LockService.getScriptLock();if(lock)lock.waitLock(25000);
+ try{write_('repairs',rows);var P=PropertiesService.getScriptProperties();P.setProperty('REPAIR_FROM',from);P.setProperty('REPAIR_UPTO',upto);P.setProperty('REPAIR_SYNCED',new Date().toISOString());log_('repairSync',rows.length+' rows '+from+'..'+upto);cacheClear_()}finally{if(lock)lock.releaseLock()}
+ return rows.length}
+function setupRepairTrigger(){ScriptApp.getProjectTriggers().forEach(function(t){if(t.getHandlerFunction()==='repairSync')ScriptApp.deleteTrigger(t)});ScriptApp.newTrigger('repairSync').timeBased().everyDays(1).atHour(6).create();return repairSync()}
 var CK='fleet-data';
 function cacheGet_(){var c=CacheService.getScriptCache(),n=c.get(CK+'-n');if(!n)return null;var keys=[];for(var i=0;i<+n;i++)keys.push(CK+'-'+i);var all=c.getAll(keys),b='';for(i=0;i<keys.length;i++){if(!all[keys[i]])return null;b+=all[keys[i]]}return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b),'application/x-gzip')).getDataAsString('UTF-8')}
 function cachePut_(s){var b=Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(s,'text/plain')).getBytes()),o={},n=0;for(var i=0;i<b.length;i+=90000)o[CK+'-'+(n++)]=b.substr(i,90000);if(n<=90){o[CK+'-n']=String(n);CacheService.getScriptCache().putAll(o,21600)}}
@@ -31,6 +47,7 @@ function doPost(e){var b;try{b=JSON.parse(e.postData.contents)}catch(x){return j
    var ms={};b.summary.forEach(function(x){ms[x[0]]=1});write_('summary',read_('summary').filter(function(r){return !ms[String(r[0])]}).concat(b.summary));
    var pm={};b.prices.forEach(function(x){pm[x[0]]=1});write_('prices',read_('prices').filter(function(r){return !pm[String(r[0])]}).concat(b.prices));log_('upsert',b.rows.length+' rows, '+b.days.length+' days')}
   else if(b.a==='repair'){if(!/^\d{4}-\d{2}-\d{2}$/.test(b.from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(b.upto||''))return json_({ok:false,error:'bad_range'});write_('repairs',b.rows);var RP=PropertiesService.getScriptProperties();RP.setProperty('REPAIR_FROM',b.from);RP.setProperty('REPAIR_UPTO',b.upto);RP.setProperty('REPAIR_SYNCED',new Date().toISOString());log_('repair',b.rows.length+' rows '+b.from+'..'+b.upto)}
+  else if(b.a==='repairsync'){var nn=repairSync(true);log_('repairsync',nn+' rows')}
   else if(b.a==='cars'){write_('cars',b.cars);log_('cars',b.cars.length+' cars')}
   else if(b.a==='prices'){write_('prices',b.prices);log_('prices',b.prices.length+' weeks')}
   else if(b.a==='dcs'){write_('dcs',b.dcs);log_('dcs',b.dcs.length+' dcs')}
