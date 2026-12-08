@@ -4,7 +4,7 @@
    ไม่เปลี่ยนสูตรคำนวณเดิม ใช้ฟังก์ชันของ app.js ทั้งหมด */
 (()=>{
 if(window.__share169)return;window.__share169=true;
-const GOOD='#1f8a4c',BAD='#b8334a',NAVY='#0a2a5e',GOLD='#d4af37',INK='#0b1f3f',MUT='#55657f',LINE='#dbe3f0',PREVC='#a9bbdc';
+const GOOD='#1d57b8',BAD='#b8334a',NAVY='#0a2a5e',GOLD='#d4af37',INK='#0b1f3f',MUT='#55657f',LINE='#dbe3f0',PREVC='#a9bbdc';
 
 /* ---------- ดีสุด/แย่สุด ---------- */
 const BWN={pf:'กำไร',ratio:'ค่าใช้จ่ายต่อรายได้',util:'การใช้งาน',fr:'น้ำมันต่อรายได้',kl:'กม.ต่อลิตร',bk:'บาทต่อกม.',pcars:'รถทำกำไร'};
@@ -84,11 +84,19 @@ function info169(){const W=1920,H=1080,head=120,foot=46,m=24,kh=178,K=kpiData();
  b+=kpiRow169(m,head+m,W-2*m,kh);
  const gy=head+m+kh+m+6,cw=(W-3*m)/2,chh=(H-foot-m-gy-m)/2,S4=slots();
  S4.forEach((k,i)=>{const c=CH[k]||CH[DEF[i]],x=m+(i%2)*(cw+m),y=gy+Math.floor(i/2)*(chh+m),iw=cw-2*CARD.pad,ih=chh-CARD.top-CARD.pad,p=c.d(iw,ih),key='c169'+i;SECI[key]=CHI[k]||'star';b+=card({t:p.t,s:p.s},key,x,y,cw,chh)});
- b+=`<rect y="${H-foot}" width="${W}" height="${foot}" fill="${NAVY}"/><rect y="${H-foot}" width="${W}" height="3" fill="${GOLD}"/><text x="${W/2}" y="${H-foot/2+6}" text-anchor="middle" font-size="15" fill="#dfe8f7">ค่าใช้จ่าย = ค่าเช่า + น้ำมัน + ค่าจ้าง + Incentive + ค่าซ่อม · การใช้งาน = วันวิ่ง ÷ วันทำการ (จ.–ส. สูงสุด 26 วัน) · เกรดคิดเฉพาะภาพรวมบริษัท · ผลต่าง: <tspan fill="#7fe0a8">เขียว = ดีขึ้น</tspan> <tspan fill="#ff9fb0">แดง = แย่ลง</tspan>${K.q?' · เทียบกับ '+esc(prevLabel()):''}</text>`;
+ b+=`<rect y="${H-foot}" width="${W}" height="${foot}" fill="${NAVY}"/><rect y="${H-foot}" width="${W}" height="3" fill="${GOLD}"/><text x="${W/2}" y="${H-foot/2+6}" text-anchor="middle" font-size="15" fill="#dfe8f7">ค่าใช้จ่าย = ค่าเช่า + น้ำมัน + ค่าจ้าง + Incentive + ค่าซ่อม · การใช้งาน = วันวิ่ง ÷ วันทำการ (จ.–ส. สูงสุด 26 วัน) · เกรดคิดเฉพาะภาพรวมบริษัท · ผลต่าง: <tspan fill="#8fb8ff">น้ำเงิน = ดีขึ้น</tspan> <tspan fill="#ff9fb0">แดง = แย่ลง</tspan>${K.q?' · เทียบกับ '+esc(prevLabel()):''}</text>`;
  return wrap(W,H,b)}
 window.info169=info169;
 const _do=window.doExport;window.doExport=async a=>{if(a!=='doinfo169')return _do(a);if(!window.ADMIN)return;
  document.querySelectorAll('.btn').forEach(b=>b.disabled=true);say('กำลังสร้างอินโฟกราฟิก 16:9…');
  try{await document.fonts.ready;const c=info169(),b=await toPng(c,2);await save(stamp()+'-Infographic-16x9.png',b)}catch(e){say('สร้างอินโฟกราฟิกไม่สำเร็จ ลองเปิดหน้าใหม่อีกครั้ง');console.error(e)}
  document.querySelectorAll('.btn').forEach(b=>b.disabled=false)};
+/* ---------- ผลราย DC (A4 แนวตั้ง) · ใช้ dim('dc') เดิมของหน้า ไม่คำนวณใหม่ ---------- */
+function dcList(keys){const r=range(),p=prevRange(),F=filt({dc:''}),D=dim('dc',r,F).filter(o=>o.carsN>0),PD=p?byKey(dim('dc',p,F)):{},o=total(r,filt()),po=p?total(p,filt()):null;
+ return keys.map(k=>{const m=AM.find(x=>x.k===k),num=k==='kl'||k==='bk',val=x=>{const v=x?m.f(x):NaN;return Number.isFinite(v)?v:null};
+  return{file:'DC-'+k,sys:'Car Performance',kpi:{name:m.t.replace(' (ภาค/DC)',''),dim:S.zone||'ทุกภาค',unit:k==='pf'?'baht':num?'num':'%',dec:num?2:1,dir:m.dir},
+   period:{th:{day:'ประจำวัน',week:'ประจำสัปดาห์',month:'ประจำเดือน'}[S.mode]||'',label:rangeLabel(),prev:p?prevLabel():''},total:{v:val(o),pv:po?val(po):null},
+   rows:D.map(x=>({name:x.name,v:val(x),n:x.carsN,pv:p?val(PD[x.key??x.name]):null})),unitN:'คัน',logo:LOGO,fontCss:fontCss()}})}
+const _open2=window.openExport;window.openExport=function(){_open2.apply(this,arguments);if(!window.ADMIN||!window.NXDC)return;const box=$('#sheet');if(!box)return;
+ NXDC.ui(box.querySelector('.i169')||box.querySelector('.btns'),{kpis:AM.map(m=>[m.k,m.t.replace(' (ภาค/DC)','')]),build:dcList,save,stamp,say})};
 })();
