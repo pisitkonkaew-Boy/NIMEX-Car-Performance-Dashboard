@@ -3,6 +3,7 @@
    - เดือนที่บิลครบ (ช่วงข้อมูล B-Quik ครอบอย่างน้อย 90% ของวันในเดือน): ใช้ยอดบิลจริงของรถแต่ละคัน
        กระจายเฉลี่ยตามวันทำการ (จ.–ส.) ของเดือน และแบ่งตามสัดส่วนวันที่วิ่งในแต่ละ DC แบบเดียวกับค่าเช่า (ดู repAmt ใน calc)
    - เดือนที่บิลยังไม่ครบ หรือยังไม่มีข้อมูล B-Quik: ใช้อัตราเดิม 040 = 1, 042 = 1.5 บาท/กม.
+   - ขั้นต่ำ 1,490 บาท/เดือน (ค่าน้ำมันเครื่อง) สำหรับคันที่มีเที่ยววิ่งในเดือนที่บิลครบ แต่ไม่มีบิล หรือยอดสุทธิไม่เกิน 0
    - ทะเบียนที่ไม่อยู่ในฐานรถไม่นำมาคำนวณ ผู้ดูแลเห็นรายการในหน้าตรวจสอบข้อมูล (DATA.repUnk) */
 function repNorm(p) {
   if (!p) return '';
@@ -11,7 +12,7 @@ function repNorm(p) {
   return m ? m[1] + m[2] + String(parseInt(m[3], 10)) : s;
 }
 
-const REP_CM = new Map();
+const REP_CM = new Map(), REP_MIN = 1490;
 /* ยอดบิลจริงทั้งเดือนของรถคันนี้ (เฉพาะเดือนที่บิลครบ) — calc คูณด้วย วันทำการในช่วง ÷ วันทำการทั้งเดือน */
 function repAmt(m, pl) { return REP_CM.get(m + '|' + repNorm(pl)) || 0 }
 
@@ -34,7 +35,14 @@ function repSetup(D, rows, months, REPAIR) {
     Object.keys(amt).forEach(k => { if (k.slice(0, m.length + 1) !== m + '|') return; I.bill += amt[k]; I.bills += nb[k]; I.cars++; if (I.how === 'bill') REP_CM.set(k, amt[k]) });
   });
   rows.forEach(r => { if (info.months[r.c.m] && info.months[r.c.m].how === 'bill') r.rr = 0 });
-  months.forEach(m => { const I = info.months[m]; I.est = I.how === 'bill' ? I.bill : rows.reduce((s, r) => s + (r.c.m === m ? r.km * r.rr : 0), 0) });
+  const ran = {}; rows.forEach(r => { if (r.trip) (ran[r.c.m] = ran[r.c.m] || new Set()).add(r.pl) });
+  months.forEach(m => {
+    const I = info.months[m]; I.minCars = 0; I.minAmt = 0;
+    if (I.how === 'bill') {
+      (ran[m] || new Set()).forEach(pl => { const k = m + '|' + repNorm(pl); if ((REP_CM.get(k) || 0) > 0) return; REP_CM.set(k, REP_MIN); I.minCars++; I.minAmt += REP_MIN });
+      I.est = 0; REP_CM.forEach((a, k) => { if (k.slice(0, m.length + 1) === m + '|') I.est += a });
+    } else I.est = rows.reduce((s, r) => s + (r.c.m === m ? r.km * r.rr : 0), 0);
+  });
   info.unk = (D.repUnk || []).filter(r => r && r[1]);
   return info;
 }
