@@ -99,4 +99,18 @@ function dcList(keys){const r=range(),p=prevRange(),F=filt({dc:''}),D=dim('dc',r
    rows:D.map(x=>({name:x.name,v:val(x),n:x.carsN,pv:p?val(PD[x.key??x.name]):null})),unitN:'คัน',logo:LOGO,fontCss:fontCss()}})}
 const _open2=window.openExport;window.openExport=function(){_open2.apply(this,arguments);if(!window.ADMIN||!window.NXDC)return;const box=$('#sheet');if(!box)return;
  NXDC.ui(box.querySelector('.i169')||box.querySelector('.btns'),{kpis:AM.map(m=>[m.k,m.t.replace(' (ภาค/DC)','')]),build:dcList,save,stamp,say})};
+/* ---------- ผลราย DC ครบทุกตัวชี้วัด (A4 แนวตั้ง หน้าเดียว · ภาค → DC) · dim('dc') เดิม แล้วรวมยอดฐานเป็นภาค/รวม (อัตราคิดจากยอดรวม ไม่เฉลี่ย) ---------- */
+const daK=()=>AM.map(m=>{const x=m.k==='kl'||m.k==='bk';return{id:m.k,l:m.t.replace(' (ภาค/DC)',''),h:{pf:'กำไร-|ขาดทุน',ratio:'ค่าใช้จ่าย/|รายได้',util:'อัตรา|การใช้งาน',fr:'น้ำมัน/|รายได้',kl:'กม./ลิตร',bk:'น้ำมัน|บาท/กม.',pcars:'รถ|ทำกำไร'}[m.k],fmt:m.x,dm:m.k==='pf'||x?'abs':'pt',dfmt:v=>x?fmtN(v,2):fmtB(v),dir:m.dir,pct:!x&&m.k!=='pf'}});
+const daVals=o=>{const v={};AM.forEach(m=>{const q=m.f(o);v[m.k]=Number.isFinite(q)?q:null});return v};
+const daSum=L=>{const t=blank();L.forEach(o=>{for(const k in t)t[k]+=o[k]||0});return t};
+function daData(sel,inP){const r=range(),p=prevRange(),F=filt({zone:'',dc:''}),on=o=>sel.has(String(o.key)),D=dim('dc',r,F).filter(on),Q=p?dim('dc',p,F).filter(o=>inP(o.key,zoneOf(o.key))):null,by=Q?new Map(Q.map(o=>[o.key,o])):null;
+ const one=(L,P)=>{const o=daSum(L),q=P&&P.length?daSum(P):null;return{v:daVals(o),n:o.carsN,p:q?daVals(q):null,pn:q?q.carsN:null}};
+ return{regs:zones.map(z=>{const L=D.filter(o=>zoneOf(o.key)===z);return L.length?{r:z,...one(L,Q&&Q.filter(o=>zoneOf(o.key)===z)),dcs:L.map(o=>({id:o.key,name:dcMap[o.key]?dcMap[o.key].n:String(o.key),...one([o],by&&by.has(o.key)?[by.get(o.key)]:null)}))}:null}).filter(Boolean),
+  T:one(D,Q),label:rangeLabel(),prev:p?prevLabel():'',filt:groupLabel()+(S.type?' · ชนิดรถ '+S.type:'')}}
+const daCfg={sys:'Car Performance',word:'ภาค',unitN:'คัน',nLabel:'จำนวนรถ',main:'pf',gradeH:'',kpis:daK,
+ cardGrade:(T,all)=>{if(!all)return{};const full=S.mode==='month'&&!mPartial(S.mi),g={};['ratio','util','pcars'].forEach(k=>g[k]=grade(k,T.v[k]));if(full)g.pf=grade('pf',T.v.pf/1e6);return g},
+ regs:()=>{const D=dim('dc',range(),filt({zone:'',dc:''}));return zones.map(z=>({r:z,dcs:D.filter(o=>zoneOf(o.key)===z).sort((a,b)=>a.key-b.key).map(o=>({id:o.key,name:dcName(o.key)}))})).filter(r=>r.dcs.length)},
+ def:()=>dim('dc',range(),filt()).map(o=>o.key),data:daData,foot:()=>'เกรดบนการ์ด = ภาพรวมบริษัท · คัน = นับตาม DC หลักของรถ',assets:async()=>({logo:LOGO,fontCss:fontCss()}),save,stamp,say};
+window.NX_DA=daCfg;
+const _open3=window.openExport;window.openExport=function(){_open3.apply(this,arguments);if(!window.ADMIN||!window.NXDA)return;const box=$('#sheet');if(!box)return;NXDA.ui(box.querySelector('.i169')||box.querySelector('.btns'),daCfg)};
 })();
