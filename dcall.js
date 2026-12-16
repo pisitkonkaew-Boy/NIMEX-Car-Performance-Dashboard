@@ -30,6 +30,9 @@
   function better(k, d) { if (d == null || !k.dir || dTxt(k, d).charAt(0) === '±') return 0; return (k.dir > 0 ? d > 0 : d < 0) ? 1 : -1; }
   function tone(b, dark) { return b > 0 ? (dark ? C.goodL : C.good) : b < 0 ? (dark ? C.badL : C.bad) : (dark ? C.sub : C.mut); }
   function regName(w, r) { return r.indexOf(w) === 0 || /^[(]|^ไม่|^ยังไม่/.test(r) ? r : w + (/^[A-Za-z]/.test(r) ? ' ' : '') + r; }
+  /* ลำดับภาค/โซนเดียวกันทุกระบบ · ชื่ออื่นต่อท้ายตามลำดับเดิมของระบบ · ไม่ระบุภาคอยู่ท้ายสุด */
+  var ORDER = ['BKK', 'กลาง', 'ตะวันออก', 'ตะวันตก', 'เหนือ', 'เหนือบน', 'เหนือกลาง', 'เหนือล่าง', 'อีสาน', 'อีสานบน', 'อีสานกลาง', 'อีสานล่าง', 'ใต้', 'ใต้บน', 'ใต้ล่าง'];
+  function regSort(L) { var o = function (r) { var i = ORDER.indexOf(r.r); return i >= 0 ? i : /^[(]|^ไม่|^ยังไม่|^-/.test(r.r) ? 999 : 100; }; return L.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return o(a[0]) - o(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
   function sortDcs(L, k) { return L.slice().sort(function (a, b) { var x = a.v[k.id], y = b.v[k.id]; if (!ok(x) || !ok(y)) return (ok(y) ? 1 : 0) - (ok(x) ? 1 : 0) || b.n - a.n; return (k.dir < 0 ? x - y : y - x) || b.n - a.n; }); }
 
   function columns(cfg, K, main) {   /* ตัวชี้วัดหลักอยู่หน้า ตามด้วยตัวที่เหลือ กว้างเท่ากัน */
@@ -99,7 +102,7 @@
   }
   /* สร้างทุกหน้า: ≤ 78 แถว (ภาค + DC) = หน้าเดียว · เกินนั้นแบ่งหน้า และทวนหัวภาคที่ต่อจากหน้าก่อน */
   function build(cfg, sel, mainId, all) {
-    var K = cfg.kpis(), main = K.filter(function (k) { return k.id === mainId; })[0] || K[0], X = cfg.data(sel, prevOf(cfg, sel)), L = [], n = 0;
+    var K = cfg.kpis(), main = K.filter(function (k) { return k.id === mainId; })[0] || K[0], X = cfg.data(sel, prevOf(cfg, sel)), L = [], n = 0; X.regs = regSort(X.regs);
     X.regs.forEach(function (r) { r.dcs = sortDcs(r.dcs, main); L.push({ t: 'r', s: r }); r.dcs.forEach(function (d) { L.push({ t: 'd', s: d, k: ++n, r: r }); }); });
     if (!n) return Promise.reject(new Error('empty'));
     var avail = FOOT - 12 - Y0 - HH - 40, rh = Math.min(34, avail / L.length), pages = [L];
@@ -113,7 +116,7 @@
   function ui(host, cfg) {
     var old = document.getElementById('nxda-box'); if (old) old.remove();
     if (!host) return null;
-    var regs = cfg.regs(), ids = [].concat.apply([], regs.map(function (r) { return r.dcs.map(function (d) { return String(d.id); }); })), K = cfg.kpis(), say = cfg.say || function () {};
+    var regs = regSort(cfg.regs()), ids = [].concat.apply([], regs.map(function (r) { return r.dcs.map(function (d) { return String(d.id); }); })), K = cfg.kpis(), say = cfg.say || function () {};
     if (!K.some(function (k) { return k.id === mem.main; })) mem.main = cfg.main;
     var sel = new Set(mem.all ? ids : mem.sel ? Array.from(mem.sel).filter(function (i) { return ids.indexOf(i) >= 0; }) : cfg.def().map(String));
     var box = document.createElement('div'), ctl = 'font:inherit;font-size:13.5px;min-height:40px;padding:8px 10px;border:1px solid var(--line,#c3cfe2);border-radius:10px;background:var(--panel,#fff);color:var(--ink,#0b1f3f);max-width:100%', btn = 'font:inherit;font-size:13.5px;font-weight:500;min-height:40px;padding:8px 14px;border-radius:999px;cursor:pointer;border:1px solid #0a2a5e;background:#e6eefb;color:#0a2a5e';
