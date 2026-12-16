@@ -91,26 +91,20 @@ const _do=window.doExport;window.doExport=async a=>{if(a!=='doinfo169')return _d
  document.querySelectorAll('.btn').forEach(b=>b.disabled=true);say('กำลังสร้างอินโฟกราฟิก 16:9…');
  try{await document.fonts.ready;const c=info169(),b=await toPng(c,2);await save(stamp()+'-Infographic-16x9.png',b)}catch(e){say('สร้างอินโฟกราฟิกไม่สำเร็จ ลองเปิดหน้าใหม่อีกครั้ง');console.error(e)}
  document.querySelectorAll('.btn').forEach(b=>b.disabled=false)};
-/* ---------- ผลราย DC (A4 แนวตั้ง) · ใช้ dim('dc') เดิมของหน้า ไม่คำนวณใหม่ ---------- */
-function dcList(keys){const r=range(),p=prevRange(),F=filt({dc:''}),D=dim('dc',r,F).filter(o=>o.carsN>0),PD=p?byKey(dim('dc',p,F)):{},o=total(r,filt()),po=p?total(p,filt()):null;
- return keys.map(k=>{const m=AM.find(x=>x.k===k),num=k==='kl'||k==='bk',val=x=>{const v=x?m.f(x):NaN;return Number.isFinite(v)?v:null};
-  return{file:'DC-'+k,sys:'Car Performance',kpi:{name:m.t.replace(' (ภาค/DC)',''),dim:S.zone||'ทุกภาค',unit:k==='pf'?'baht':num?'num':'%',dec:num?2:1,dir:m.dir},
-   period:{th:{day:'ประจำวัน',week:'ประจำสัปดาห์',month:'ประจำเดือน'}[S.mode]||'',label:rangeLabel(),prev:p?prevLabel():''},total:{v:val(o),pv:po?val(po):null},
-   rows:D.map(x=>({name:x.name,v:val(x),n:x.carsN,pv:p?val(PD[x.key??x.name]):null})),unitN:'คัน',logo:LOGO,fontCss:fontCss()}})}
-const _open2=window.openExport;window.openExport=function(){_open2.apply(this,arguments);if(!window.ADMIN||!window.NXDC)return;const box=$('#sheet');if(!box)return;
- NXDC.ui(box.querySelector('.i169')||box.querySelector('.btns'),{kpis:AM.map(m=>[m.k,m.t.replace(' (ภาค/DC)','')]),build:dcList,save,stamp,say})};
 /* ---------- ผลราย DC ครบทุกตัวชี้วัด (A4 แนวตั้ง หน้าเดียว · ภาค → DC) · dim('dc') เดิม แล้วรวมยอดฐานเป็นภาค/รวม (อัตราคิดจากยอดรวม ไม่เฉลี่ย) ---------- */
 const daK=()=>AM.map(m=>{const x=m.k==='kl'||m.k==='bk';return{id:m.k,l:m.t.replace(' (ภาค/DC)',''),h:{pf:'กำไร-|ขาดทุน',ratio:'ค่าใช้จ่าย/|รายได้',util:'อัตรา|การใช้งาน',fr:'น้ำมัน/|รายได้',kl:'กม./ลิตร',bk:'น้ำมัน|บาท/กม.',pcars:'รถ|ทำกำไร'}[m.k],fmt:m.x,dm:m.k==='pf'||x?'abs':'pt',dfmt:v=>x?fmtN(v,2):fmtB(v),dir:m.dir,pct:!x&&m.k!=='pf'}});
 const daVals=o=>{const v={};AM.forEach(m=>{const q=m.f(o);v[m.k]=Number.isFinite(q)?q:null});return v};
 const daSum=L=>{const t=blank();L.forEach(o=>{for(const k in t)t[k]+=o[k]||0});return t};
-function daData(sel,inP){const r=range(),p=prevRange(),F=filt({zone:'',dc:''}),on=o=>sel.has(String(o.key)),D=dim('dc',r,F).filter(on),Q=p?dim('dc',p,F).filter(o=>inP(o.key,zoneOf(o.key))):null,by=Q?new Map(Q.map(o=>[o.key,o])):null;
+const DA_T={'040':'AB (040)','042':'CC (042)'},daTypes=()=>[...new Set(cars.map(c=>c.ty))].sort();
+function daData(sel,inP,g){const r=range(),p=prevRange(),F=filt({zone:'',dc:'',type:g&&g!=='all'?g:''}),on=o=>sel.has(String(o.key)),D=dim('dc',r,F).filter(on),Q=p?dim('dc',p,F).filter(o=>inP(o.key,zoneOf(o.key))):null,by=Q?new Map(Q.map(o=>[o.key,o])):null;
  const one=(L,P)=>{const o=daSum(L),q=P&&P.length?daSum(P):null;return{v:daVals(o),n:o.carsN,p:q?daVals(q):null,pn:q?q.carsN:null}};
  return{regs:zones.map(z=>{const L=D.filter(o=>zoneOf(o.key)===z);return L.length?{r:z,...one(L,Q&&Q.filter(o=>zoneOf(o.key)===z)),dcs:L.map(o=>({id:o.key,name:dcMap[o.key]?dcMap[o.key].n:String(o.key),...one([o],by&&by.has(o.key)?[by.get(o.key)]:null)}))}:null}).filter(Boolean),
-  T:one(D,Q),label:rangeLabel(),prev:p?prevLabel():'',filt:groupLabel()+(S.type?' · ชนิดรถ '+S.type:'')}}
+  T:one(D,Q),label:rangeLabel(),prev:p?prevLabel():'',filt:groupLabel()}}
 const daCfg={sys:'Car Performance',word:'ภาค',unitN:'คัน',nLabel:'จำนวนรถ',main:'pf',gradeH:'',kpis:daK,
- cardGrade:(T,all)=>{if(!all)return{};const full=S.mode==='month'&&!mPartial(S.mi),g={};['ratio','util','pcars'].forEach(k=>g[k]=grade(k,T.v[k]));if(full)g.pf=grade('pf',T.v.pf/1e6);return g},
- regs:()=>{const D=dim('dc',range(),filt({zone:'',dc:''}));return zones.map(z=>({r:z,dcs:D.filter(o=>zoneOf(o.key)===z).sort((a,b)=>a.key-b.key).map(o=>({id:o.key,name:dcName(o.key)}))})).filter(r=>r.dcs.length)},
- def:()=>dim('dc',range(),filt()).map(o=>o.key),data:daData,foot:()=>'เกรดบนการ์ด = ภาพรวมบริษัท · คัน = นับตาม DC หลักของรถ',assets:async()=>({logo:LOGO,fontCss:fontCss()}),save,stamp,say};
+ groups:()=>[{id:'all',l:'รวม'},...daTypes().map(t=>({id:t,l:DA_T[t]||'ชนิดรถ '+t,en:{'040':'AB','042':'CC'}[t]||t}))],defGroups:()=>[S.type||'all'],
+ cardGrade:(T,all,gid)=>{if(!all||gid!=="all")return{};const full=S.mode==='month'&&!mPartial(S.mi),g={};['ratio','util','pcars'].forEach(k=>g[k]=grade(k,T.v[k]));if(full)g.pf=grade('pf',T.v.pf/1e6);return g},
+ regs:()=>{const D=dim('dc',range(),filt({zone:'',dc:'',type:''}));return zones.map(z=>({r:z,dcs:D.filter(o=>zoneOf(o.key)===z).sort((a,b)=>a.key-b.key).map(o=>({id:o.key,name:dcName(o.key)}))})).filter(r=>r.dcs.length)},
+ def:()=>dim('dc',range(),filt({type:''})).map(o=>o.key),data:daData,foot:()=>'เกรดบนการ์ด = ภาพรวมบริษัท · คัน = นับตาม DC หลักของรถ',assets:async()=>({logo:LOGO,fontCss:fontCss()}),save,stamp,say};
 window.NX_DA=daCfg;
 const _open3=window.openExport;window.openExport=function(){_open3.apply(this,arguments);if(!window.ADMIN||!window.NXDA)return;const box=$('#sheet');if(!box)return;NXDA.ui(box.querySelector('.i169')||box.querySelector('.btns'),daCfg)};
 })();
